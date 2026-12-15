@@ -28,8 +28,6 @@ from psp.train_psp import main
                 "1.0",
                 "--optimizer",
                 "adam",
-                "--fe_type",
-                "message_passing",
                 "--graph_pooling",
                 "learn",
                 "--hidden_dim_features_extractor",
@@ -70,8 +68,6 @@ from psp.train_psp import main
                 "--weight_decay",
                 "0.0",
                 "--skip_initial_eval",
-                "--vecenv_type",
-                "graphgym",
             ],
             1.0,
         ),
@@ -93,8 +89,8 @@ def test_performance(args: list, upper_limit_ratios: float):
         sys.argv = ["python3"] + args
 
         parser = argument_parser()
-        args, exp_name = parse_args(parser)
-        ppo_ratio = main(args, exp_name)
+        args = parse_args(parser)
+        ppo_ratio = main(args)
 
         assert (
             ppo_ratio <= upper_limit_ratios

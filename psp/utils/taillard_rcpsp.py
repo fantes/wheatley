@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Optional
 
 import numpy as np
@@ -8,8 +9,11 @@ from .rcpsp import Rcpsp
 
 
 class TaillardRcpsp(Rcpsp):
-    """Instantiate a randomly generated taillard instance and modelise the instance
-    as a RCPSP problem.
+    """A JSSP Problem in Taillard form, modelled as a RCPSP Problem.
+
+    The instance is randomly generated, unless `durations` and `affectations` are
+    given (see `from_file`). Given `durations` may have a last axis of size 3
+    holding [mode, min, max] durations, for problems with uncertain durations.
     """
 
     def __init__(
@@ -24,6 +28,8 @@ class TaillardRcpsp(Rcpsp):
         duration_mode_bounds=None,
         duration_delta=None,
         stochastic=False,
+        durations=None,
+        affectations=None,
     ):
         self.n_jssp_jobs = n_jssp_jobs
         self.n_jssp_machines = n_jssp_machines
@@ -35,9 +41,22 @@ class TaillardRcpsp(Rcpsp):
 
         self.stochastic = stochastic
 
-        self.durations, self.affectations = generate_taillard(
-            n_jssp_jobs, n_jssp_machines, self.duration_mode_bounds, seed
-        )
+        self.given_durations = durations
+        self.given_affectations = affectations
+        duration_bounds = None
+        if durations is None:
+            self.durations, self.affectations = generate_taillard(
+                n_jssp_jobs, n_jssp_machines, self.duration_mode_bounds, seed
+            )
+        else:
+            durations = np.asarray(durations)
+            if durations.ndim == 3:
+                duration_bounds = durations[:, :, 1:3]
+                durations = durations[:, :, 0]
+            self.durations = durations
+            self.affectations = np.asarray(affectations)
+            assert self.durations.shape == (n_jssp_jobs, n_jssp_machines)
+            assert self.affectations.shape == (n_jssp_jobs, n_jssp_machines)
 
         # In RCPSP, the number of jobs is the total number of tasks in JSSP.
         # It also count the source and sink nodes.
@@ -95,7 +114,19 @@ class TaillardRcpsp(Rcpsp):
         # Add the mode dimension.
         # Add the dmin and dmax duration bounds.
         # durations = [[d, d, d] for d in durations]
-        if self.generate_bounds is None:
+        if duration_bounds is not None:
+            dmin = list(duration_bounds[:, :, 0].reshape(-1))
+            dmax = list(duration_bounds[:, :, 1].reshape(-1))
+            if source:
+                dmin, dmax = [0] + dmin, [0] + dmax
+            if sink:
+                dmin, dmax = dmin + [0], dmax + [0]
+            durations = [
+                [[d] for d in durations],
+                [[d] for d in dmin],
+                [[d] for d in dmax],
+            ]
+        elif self.generate_bounds is None:
             if self.duration_delta is not None and self.stochastic:
                 rng = np.random.default_rng(seed)
 
@@ -172,8 +203,33 @@ class TaillardRcpsp(Rcpsp):
             n_doubly_constrained_resources,
         )
 
+    @classmethod
+    def from_file(cls, path, pb_id=None) -> "TaillardRcpsp":
+        """Load a Taillard instance file as a RCPSP Problem.
+
+        Supported files:
+        - `.npz` with `affectations` (machine ids from 0) and `durations` of
+          shape (n_jobs, n_machines, 4) holding [real, min, max, mode];
+        - text files in Taillard format: a `n_jobs n_machines` header, then the
+          durations, then the machine ids (from 1). In the extended format, the
+          mode durations are followed by the min and the max durations.
+        Lines starting with `#` are ignored.
+        """
+        durations, affectations = load_taillard_file(path)
+        n_jobs, n_machines = affectations.shape
+        return cls(
+            str(path) if pb_id is None else pb_id,
+            n_jobs,
+            n_machines,
+            durations=durations,
+            affectations=affectations,
+            stochastic=bool((durations[:, :, 1] != durations[:, :, 2]).any()),
+        )
+
     def sample(self, sampling_type: Optional[str] = None) -> "TaillardRcpsp":
         """Sample a new taillard instance."""
+        if self.given_durations is not None:
+            return self
         self.seed = self.seed + 1 if self.seed is not None else None
         return TaillardRcpsp(
             self.pb_id,
@@ -187,3 +243,40 @@ class TaillardRcpsp(Rcpsp):
             duration_delta=self.duration_delta,
             stochastic=self.stochastic,
         )
+
+
+def load_taillard_file(path):
+    """Read a Taillard instance file (see `TaillardRcpsp.from_file`).
+
+    Returns durations of shape (n_jobs, n_machines, 3) holding [mode, min, max],
+    and affectations of shape (n_jobs, n_machines) holding machine ids from 1.
+    """
+    path = Path(path)
+    if path.suffix == ".npz":
+        with np.load(path) as instance:
+            raw = instance["durations"]
+            affectations = instance["affectations"] + 1
+        durations = np.stack([raw[:, :, 3], raw[:, :, 1], raw[:, :, 2]], axis=2)
+    else:
+        with open(path) as f:
+            rows = [
+                [int(float(v)) for v in line.split()]
+                for line in f
+                if line.strip() and not line.lstrip().startswith("#")
+            ]
+        n_jobs, n_machines = rows[0]
+        blocks = [
+            np.array(rows[1 + i * n_jobs : 1 + (i + 1) * n_jobs])
+            for i in range((len(rows) - 1) // n_jobs)
+        ]
+        if len(blocks) == 2:
+            mode, affectations = blocks
+            durations = np.stack([mode, mode, mode], axis=2)
+        elif len(blocks) == 4:
+            mode, dmin, dmax, affectations = blocks
+            durations = np.stack([mode, dmin, dmax], axis=2)
+        else:
+            raise ValueError(f"{path}: unexpected number of lines for a Taillard file")
+    if (affectations <= 0).any():
+        raise ValueError(f"{path}: sparse Taillard instances are not supported")
+    return durations, affectations

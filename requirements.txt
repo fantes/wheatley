@@ -19,3 +19,8 @@ torch_sparse
 torch_cluster
 torch_spline_conv
 
+visdom
+maze-dataset
+# maze-dataset 1.4 breaks with muutils >= 0.9
+muutils==0.8.12
+pytest

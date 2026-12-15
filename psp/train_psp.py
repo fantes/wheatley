@@ -30,7 +30,6 @@ import torch
 import signal
 
 from alg.ppo import PPO
-from alg.pretrain import Pretrainer
 from generic.utils import get_path
 from generic.agent_specification import AgentSpecification
 from generic.agent_validator import AgentValidator
@@ -126,6 +125,8 @@ def main(args) -> float:
         train_psps=train_psps,
         test_psps=test_psps,
         seed=args.seed,
+        # Generated Problems have no file to be reloaded from.
+        unload=not args.random_taillard,
     )
     problem_description.print_self()
 
@@ -141,7 +142,6 @@ def main(args) -> float:
         validation_freq=1 if args.validation_freq == -1 else args.validation_freq,
         display_env=exp_name,
         path=path,
-        custom_heuristic_names=args.custom_heuristic_names,
         ortools_strategy=args.ortools_strategy,
         max_time_ortools=args.max_time_ortools,
         scaling_constant_ortools=args.scaling_constant_ortools,
@@ -264,43 +264,25 @@ def main(args) -> float:
     agent_specification.print_self()
 
     # If we want to use a pretrained Agent, we only have to load it (if it exists)
-    if args.retrain and os.path.exists(path + "/agent.pkl"):
+    if args.retrain and os.path.exists(args.retrain + "/agent.pkl"):
         print("Retraining an already existing agent\n")
-        agent = Agent.load(path)
+        agent = Agent.load(args.retrain + "/")
         agent.env_specification = env_specification
         agent.agent_specification = agent_specification
     elif (
         args.resume
-        and os.path.exists(path + "/agent.pkl")
-        and os.path.exists(path + "/optimizer.pkl")
+        and os.path.exists(args.resume + "/agent.pkl")
+        and os.path.exists(args.resume + "/optimizer.pkl")
     ):
         print("Resuming a training\n")
-        agent = Agent.load(path, graphobs=args.vecenv_type == "graphgym")
-        opt_state_dict = torch.load(path + "/optimizer.pkl")
+        agent = Agent.load(args.resume + "/")
+        opt_state_dict = torch.load(args.resume + "/optimizer.pkl")
         agent.env_specification = env_specification
         agent.agent_specification = agent_specification
     else:
         agent = Agent(
             env_specification=env_specification,
             agent_specification=agent_specification,
-        )
-
-    if args.pretrain:
-        agent.to(args.device)
-        pretrainer = Pretrainer(
-            problem_description,
-            env_specification,
-            training_specification,
-            Env,
-            num_envs=args.pretrain_num_envs,
-            prob=args.pretrain_prob,
-        )
-        pretrainer.pretrain(
-            agent,
-            args.pretrain_epochs,
-            args.pretrain_batch_size,
-            args.pretrain_n_steps_episode,
-            lr=args.pretrain_lr,
         )
 
     # And finally, we train the model on the specified training mode
@@ -346,7 +328,7 @@ def main(args) -> float:
         log_interval=1,
         train_device=args.device,
         rollout_agent_device=args.device,
-        opt_state_dict=None,
+        opt_state_dict=opt_state_dict,
         skip_initial_eval=args.skip_initial_eval,
         warmup=args.warmup,
         laber=args.laber,

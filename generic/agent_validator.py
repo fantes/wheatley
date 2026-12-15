@@ -39,7 +39,6 @@ from PIL import Image
 
 from generic.random_agent import RandomAgent
 from generic.utils import decode_mask, safe_mean
-from jssp.models.custom_agent import CustomAgent
 from psp.utils.ortools import get_ortools_criterion_psp
 
 
@@ -104,8 +103,6 @@ class AgentValidator:
 
         self.reward_model_config = problem_description.reward_model_config
 
-        self.custom_names = training_specification.custom_heuristic_names
-
         if self.compute_ortools:
             self.max_time_ortools = training_specification.max_time_ortools
             self.scaling_constant_ortools = (
@@ -115,10 +112,6 @@ class AgentValidator:
 
         # Comparative agents
         self.random_agent = RandomAgent(env_kwargs["nonchrono"] if self.maze else None)
-        self.custom_agents = [
-            CustomAgent(rule, stochasticity_strategy="averagistic")
-            for rule in self.custom_names
-        ]
 
         # Inner variables
         if hasattr(self.problem_description, "test_pbs"):
@@ -173,7 +166,6 @@ class AgentValidator:
             self.last_ortools_criterions = [0 for _ in range(self.n_validation_env)]
         self.last_ppo_criterions = [0 for _ in range(self.n_validation_env)]
         self.random_criterions = []
-        self.custom_criterions = {agent.rule: [] for agent in self.custom_agents}
         self.entropy_losses = []
         self.policy_gradient_losses = []
         self.value_losses = []
@@ -194,7 +186,6 @@ class AgentValidator:
         self.first_callback = True
         self.gantt_rl_img = None
         self.gantt_or_img = None
-        self.gantt_mopnr_img = None
         self.current_scatter_fig = None
         self.all_or_tools_criterion = []
         self.all_or_tools_schedule = []
@@ -238,21 +229,6 @@ class AgentValidator:
                     " / ",
                     self.n_validation_env,
                 )
-
-            self.fixed_custom_solutions = dict()
-            for agent in self.custom_agents:
-                self.fixed_custom_solutions[agent.rule] = []
-                for i in tqdm.tqdm(
-                    range(self.n_validation_env),
-                    desc=f"Computing fixed {agent.rule} solutions",
-                ):
-                    solution = agent.predict(
-                        self.validation_envs[i].state.original_durations,
-                        self.validation_envs[i].state.affectations,
-                    )
-                    self.fixed_custom_solutions[agent.rule].append(
-                        solution.get_criterion()
-                    )
 
         # Compute random solutions once if validations are fixed
         if self.fixed_random_validation:
@@ -439,7 +415,6 @@ class AgentValidator:
                 ortools_strategy: 0 for ortools_strategy in self.ortools_strategies
             }
         random_mean_criterion = 0
-        custom_mean_criterion = {agent.rule: 0 for agent in self.custom_agents}
         start_eval = time.time()
 
         if self.batch_size != 0:
@@ -623,26 +598,6 @@ class AgentValidator:
                 )  # XXX(beniz): deactivate random agent
             random_mean_criterion += random_criterion / self.n_validation_env
 
-            for custom_agent in self.custom_agents:
-                name = custom_agent.rule
-
-                if self.fixed_validation:
-                    criterion = self.fixed_custom_solutions[name][i]
-                else:
-                    solution = custom_agent.predict(
-                        self.validation_envs[i].state.original_durations,
-                        self.validation_envs[i].state.affectations,
-                        self.problem_description.criterion,
-                        self.validation_envs[i],
-                    )
-                    criterion = solution.get_criterion()
-                    if custom_agent.rule == "MOPNR" and i == 0 and self.display_gantt:
-                        self.gantt_mopnr_img = self.validation_envs[i].render_solution(
-                            solution.schedule
-                        )
-
-                custom_mean_criterion[name] += criterion / self.n_validation_env
-
         print("--- mean_criterion=", mean_criterion, " ---")
         print("--- eval time=", time.time() - start_eval, "  ---")
         self.criterions.append(mean_criterion)
@@ -654,10 +609,6 @@ class AgentValidator:
                     ortools_mean_criterion[ortools_strategy]
                 )
         self.random_criterions.append(random_mean_criterion)
-        for custom_agent in self.custom_agents:
-            self.custom_criterions[custom_agent.rule].append(
-                custom_mean_criterion[custom_agent.rule]
-            )
         return solution
 
     def _visdom_metrics(self, agent, alg):
@@ -686,17 +637,6 @@ class AgentValidator:
             else [[31, 119, 180], [255, 127, 14]],
         }
         if self.compute_ortools:
-            Y2_list = [
-                np.array(self.criterions)
-                / np.array(self.ortools_criterions[self.default_ortools_strategy]),
-                np.array(self.random_criterions)
-                / np.array(self.ortools_criterions[self.default_ortools_strategy]),
-            ]
-            opts2 = {
-                "legend": ["Wheatley / OR-tools", "Random / OR-tools"],
-                "linecolor": [[31, 119, 180], [255, 127, 14]],
-            }
-
             # OR-Tools plots
             ortools_colors = [
                 [44, 160, 44],
@@ -713,35 +653,8 @@ class AgentValidator:
                 opts["legend"].append("OR-Tools - " + ortools_strategy)
                 opts["linecolor"].append(ortools_colors[ortools_strategy_id])
 
-        # Custom agent plots
-        agent_colors = np.array(
-            [
-                [255, 0, 0],
-                [200, 0, 0],
-                [150, 0, 0],
-                [150, 50, 0],
-                [127, 127, 0],
-            ]
-        )
-        for custom_agent_id, custom_agent in enumerate(self.custom_agents):
-            name = custom_agent.rule
-            Y = np.array(self.custom_criterions[name])
-            Y_list.append(Y)
-            if self.compute_ortools:
-                Y2_list.append(
-                    Y / np.array(self.ortools_criterions[self.default_ortools_strategy])
-                )
-
-            opts["linecolor"].append(agent_colors[custom_agent_id])
-            opts["legend"].append(name)
-
-            opts2["legend"].append(name + " / OR-tools")
-            opts2["linecolor"].append(agent_colors[custom_agent_id])
-
         opts["linecolor"] = np.array(opts["linecolor"])
         self.vis.line(X=X, Y=np.array(Y_list).T, win="validation_criterion", opts=opts)
-        # opts2["linecolor"] = np.array(opts2["linecolor"])
-        # self.vis.line(X=X, Y=np.stack(Y2_list).T, win="validation_criterion_ratio", opts=opts2)
 
         if self.compute_ortools:
             # ratio to OR-tools
@@ -974,13 +887,6 @@ class AgentValidator:
                 win="or_schedule",
             )
 
-        if self.gantt_mopnr_img is not None:
-            self.vis.image(
-                self.gantt_mopnr_img,
-                opts={"caption": "Gantt MOPNR schedule"},
-                win="mopnr_schedule",
-            )
-
     @property
     def default_ortools_strategy(self) -> str:
         """realistic > averagistic > others"""
@@ -1008,7 +914,6 @@ class AgentValidator:
                 "criterions": self.criterions,
                 "ortools_criterions": self.ortools_criterions,
                 "random_criterions": self.random_criterions,
-                "custom_criterions": self.custom_criterions,
                 "entropy_losses": self.entropy_losses,
                 "policy_gradient_losses": self.policy_gradient_losses,
                 "value_losses": self.value_losses,
@@ -1027,7 +932,6 @@ class AgentValidator:
                 "first_callback": self.first_callback,
                 "gantt_rl_img": self.gantt_rl_img,
                 "gantt_or_img": self.gantt_or_img,
-                "gantt_mopnr_img": self.gantt_mopnr_img,
                 "all_or_tools_criterion": self.all_or_tools_criterion,
                 "all_or_tools_schedule": self.all_or_tools_schedule,
                 "time_to_ortools": self.time_to_ortools,
@@ -1040,7 +944,6 @@ class AgentValidator:
                 "criterion_ratio": self.criterion_ratio,
                 "criterions": self.criterions,
                 "random_criterions": self.random_criterions,
-                "custom_criterions": self.custom_criterions,
                 "entropy_losses": self.entropy_losses,
                 "policy_gradient_losses": self.policy_gradient_losses,
                 "value_losses": self.value_losses,
@@ -1059,7 +962,6 @@ class AgentValidator:
                 "first_callback": self.first_callback,
                 "gantt_rl_img": self.gantt_rl_img,
                 "gantt_or_img": self.gantt_or_img,
-                "gantt_mopnr_img": self.gantt_mopnr_img,
                 "all_or_tools_criterion": self.all_or_tools_criterion,
                 "all_or_tools_schedule": self.all_or_tools_schedule,
                 "best_criterion_wheatley": self.best_criterion_wheatley,
@@ -1076,7 +978,6 @@ class AgentValidator:
         if self.compute_ortools:
             self.ortools_criterions = validator_state["ortools_criterions"]
         self.random_criterions = validator_state["random_criterions"]
-        self.custom_criterions = validator_state["custom_criterions"]
         self.entropy_losses = validator_state["entropy_losses"]
         self.policy_gradient_losses = validator_state["policy_gradient_losses"]
         self.value_losses = validator_state["value_losses"]
@@ -1095,7 +996,6 @@ class AgentValidator:
         self.first_callback = validator_state["first_callback"]
         self.gantt_rl_img = validator_state["gantt_rl_img"]
         self.gantt_or_img = validator_state["gantt_or_img"]
-        self.gantt_mopnr_img = validator_state["gantt_mopnr_img"]
         self.all_or_tools_criterion = validator_state["all_or_tools_criterion"]
         self.all_or_tools_schedule = validator_state["all_or_tools_schedule"]
         if self.compute_ortools:

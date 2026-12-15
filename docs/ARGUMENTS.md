@@ -5,26 +5,20 @@ If an argument expects some specific values, you can get them by
 using the `--help` flag.
 
 
-## JSSP environment
+## Problem
 
 - `--chunk_n_jobs`: sliding window size
 - `--duration_type` : either stochastic or deterministic
-- `--first_machine_id_is_one` : in pure taillard format, machine numbering start at 1
 - `--generate_duration_bounds X Y` : real durations are sampled within the bounds ($-X\%$, $+Y\%$)
-- `--load_from_job` : index of first job to use
-- `--load_max_jobs`: max number of jobs for sampling
-- `--load_problem` :  forces to read a problem definition instead of generating one
-- `--max_duration` : max duration of tasks for deterministic problem generation
-- `--max_n_j` : max number of jobs (default is  n_j)
-- `--max_n_m` : max number of  machines (default is  n_m)
-- `--n_j` : number of jobs
-- `--n_m` : number of  machines
+- `--load_problem` :  forces to read a problem definition instead of generating one (`.sm`, `.mm`, `.rcp`, `.ag1`, or a JSSP instance in Taillard form: `.npz` or `.txt`)
+- `--n_j` : number of jobs of generated JSSP problems (`--random_taillard`)
+- `--n_m` : number of machines of generated JSSP problems (`--random_taillard`)
 - `--sample_n_jobs`: number of jobs to sample
 - `--validate_on_total_data`: force evaluation on global problem
 
 ## RCPSP environment
 
-- `--load_problem` :  forces to read a problem definition instead of generating one
+- `--load_problem` :  forces to read a problem definition instead of generating one (`.sm`, `.mm`, `.rcp`, `.ag1`, or a JSSP instance in Taillard form: `.npz` or `.txt`)
 - `--train_dir`: the directory containing all problems you want to train on
 - `--test_dir`: the directory containing all test problems
 - `--train_test_split`: if no `--test_dir` is provided, the train instances will be splitted according to this ratio
@@ -36,7 +30,6 @@ using the `--help` flag.
 - `--dont_normalize_advantage`: do not normlize advantage function
 - `--ent_coef`: entropy coefficient in PPO loss
 - `--fe_lr`: learning rate of ther feature extreactor, if different from global learning rate
-- `--fixed_problem`: force use of same problem along all training
 - `--freeze_graph`: freeze graph during learning (for debugging purposes)
 - `--gae_lambda`: lambda parameter of the Generalized Advantage Estimation
 - `--gamma`: discount factor, default 1 for finite horizon
@@ -59,15 +52,12 @@ using the `--help` flag.
 - `--fixed_random_validation`: number of fixed problem to generate for validation
 - `--fixed_validation`: Fix and use same problems for agent evaluation and or-tools. When used, the validation instances are solved once for all baselines (ortools and custom heuristics)
 - `--max_time_ortools`: or-tools timeout
-- `--n_test_problems`: number of problems to generate for validation (in case they are not pre-generated with fixed_validation and fixed_random_validation
 - `--n_validation_env` : number of validation environment for model evaluation
-- `--test_print_every`: print frequency of evaluations
 - `--validation_freq`: number of steps between evaluations
 and their values are reused for the rest of the training. Only the trained model is evaluated every time the validation evaluation is triggered.
 
 ## Baseline comparisons
 
-- `--custom_heuristic_names` : heuristics to use as a comparison (`SPT`, `MWKR`, `MOPNR`, `FDD/MWKR`), only available for JSSP problems.
 - `--ortools_strategy` : any number of strategies to use for the OR-Tools solver (`realistic`, `averagistic`)
 
 ## GNN model
@@ -92,7 +82,6 @@ and their values are reused for the rest of the training. Only the trained model
 
 - `--do_not_observe_updated_bounds`: task completion time (tct) bounds are computed on-the-fly during trial (necessary for L2D reward model), with this option updated tct bounds are not given to the agent (not observed)
 - `--dont_normalize_input`: do not normalize state data
-- `--insertion_mode` : allow insertion
 - `--observe_duration_when_affect` : with this option, real durations are observed at affectation time and used to tighten task completion time bounds. 
 - `--reward_model_config` : reward model
 - `--transition_model_config` : transition type

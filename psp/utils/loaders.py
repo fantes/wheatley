@@ -29,6 +29,8 @@ import re
 
 
 class PSPLoader:
+    SUFFIXES = (".sm", ".mm", ".rcp", ".ag1", ".npz", ".txt")
+
     def __init__(self, generate_bounds=None, verbose=True):
         self.cleanup()
         self.generate_bounds = generate_bounds
@@ -91,7 +93,11 @@ class PSPLoader:
             self.nextline()
 
     def load_directory(self, directory):
-        files = sorted(glob.glob(directory + "/*"))
+        files = sorted(
+            f
+            for f in glob.glob(directory + "/*")
+            if pathlib.Path(f).suffix in self.SUFFIXES
+        )
         psps = [self.load_single(f) for f in files]
         print(f"loaded {len(psps)} files in {directory}")
         return psps
@@ -113,6 +119,11 @@ class PSPLoader:
             return self.load_rcp(problem_file)
         elif suffix == ".ag1":
             return self.load_ag1(problem_file)
+        elif suffix in [".npz", ".txt"]:
+            # JSSP instances in Taillard form (see ADR 0001).
+            from .taillard_rcpsp import TaillardRcpsp
+
+            return TaillardRcpsp.from_file(problem_file)
         else:
             raise ValueError("unkown file format" + problem_file)
 

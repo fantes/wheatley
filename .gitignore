@@ -10,3 +10,4 @@ profile.pdf
 benchmark/*.csv
 results
 instances/generated
+data/maze_dataset/

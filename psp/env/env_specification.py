@@ -24,7 +24,6 @@
 # along with Wheatley. If not, see <https://www.gnu.org/licenses/>.
 #
 
-from gymnasium.spaces import Discrete, Dict, Box, Sequence, Text
 import numpy as np
 
 

@@ -27,8 +27,6 @@
 import argparse
 from typing import Tuple
 
-from jssp.dispatching_rules.heuristics import HEURISTICS
-
 
 def argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -37,29 +35,15 @@ def argument_parser() -> argparse.ArgumentParser:
     )
 
     # =================================================PROBLEM DESCRIPTION======================================================
-    parser.add_argument("--n_j", type=int, default=5, help="Number of jobs")
-    parser.add_argument("--n_m", type=int, default=5, help="Number of machines")
     parser.add_argument(
-        "--eval_n_j", type=int, required=False, help="Number of jobs for eval"
+        "--n_j", type=int, default=5, help="Number of jobs (--random_taillard)"
     )
     parser.add_argument(
-        "--eval_n_m", type=int, required=False, help="Number of machines for eval"
-    )
-    parser.add_argument(
-        "--max_duration", type=int, default=99, help="Max duration for problems"
+        "--n_m", type=int, default=5, help="Number of machines (--random_taillard)"
     )
 
     # =================================================COMPUTER SPECIFICATION===================================================
     parser.add_argument("--seed", type=int, default=42, help="Random seed")
-    parser.add_argument(
-        "--max_n_j", type=int, default=-1, help="Max number of jobs (if -1, max_n_j=n_j"
-    )
-    parser.add_argument(
-        "--max_n_m",
-        type=int,
-        default=-1,
-        help="Max number of machines (if -1, max_n_m=n_m",
-    )
     parser.add_argument(
         "--path",
         type=str,
@@ -181,12 +165,6 @@ def argument_parser() -> argparse.ArgumentParser:
         help="Freezes graph during training",
     )
     parser.add_argument(
-        "--custom_heuristic_names",
-        choices=list(HEURISTICS.keys()),
-        nargs="*",
-        help="Which custom heuristic to run",
-    )
-    parser.add_argument(
         "--retrain",
         type=str,
         default="",
@@ -260,17 +238,6 @@ def argument_parser() -> argparse.ArgumentParser:
         type=int,
         default=0,
         help="Batch size for predictions of actions during validation",
-    )
-
-    # =================================================TESTING SPECIFICATION====================================================
-    parser.add_argument(
-        "--n_test_problems",
-        type=int,
-        default=100,
-        help="Number of problems for testing",
-    )
-    parser.add_argument(
-        "--test_print_every", type=int, default=50, help="Print frequency for testing"
     )
 
     # =================================================AGENT SPECIFICATION======================================================
@@ -650,28 +617,10 @@ def argument_parser() -> argparse.ArgumentParser:
         help="This defines the delta between low_value/high_value and the mode for the triangular distributions for durations",
     )
     parser.add_argument(
-        "--insertion_mode",
-        type=str,
-        default="no_forced_insertion",
-        choices=[
-            "no_forced_insertion",
-            "full_forced_insertion",
-            "choose_forced_insertion",
-            "slot_locking",
-        ],
-        help="This defines how the jobs are inserted in the schedule.",
-    )
-    parser.add_argument(
         "--dont_normalize_input",
         default=False,
         action="store_true",
         help="Default is dividing input by constant",
-    )
-    parser.add_argument(
-        "--fixed_problem",
-        default=False,
-        action="store_true",
-        help="Fix affectations and durations",
     )
     parser.add_argument(
         "--max_edges_upper_bound_factor",
@@ -684,73 +633,6 @@ def argument_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="max_n_modes, for padding purposes",
-    )
-
-    # ============================= PRETRAIN ======================================
-    parser.add_argument(
-        "--pretrain",
-        default=False,
-        action="store_true",
-        help="pretrain with ortools",
-    )
-    parser.add_argument(
-        "--pretrain_prob",
-        type=float,
-        default=0.9,
-        help="target prob for or tools action",
-    )
-    parser.add_argument(
-        "--pretrain_dataset_generation",
-        default="online",
-        choices=["online", "offline"],
-    )
-    parser.add_argument(
-        "--pretrain_weight_decay",
-        type=float,
-        default=1e-1,
-        help="pretrain weight decay",
-    )
-    parser.add_argument(
-        "--pretrain_num_envs",
-        type=int,
-        default=100,
-        help="number of pretrain envs (1 is enough for determinisitic case)",
-    )
-    parser.add_argument(
-        "--pretrain_num_eval_envs",
-        type=int,
-        default=10,
-        help="number of pretrain envs (1 is enough for determinisitic case)",
-    )
-    parser.add_argument(
-        "--pretrain_trajectories",
-        type=int,
-        default=10,
-        help="number of trajectories sampled per envs",
-    )
-    parser.add_argument(
-        "--pretrain_epochs",
-        type=int,
-        default=10,
-        help="number of pretrain epochs",
-    )
-    parser.add_argument(
-        "--pretrain_batch_size",
-        type=int,
-        default=128,
-        help="size of batch_size for pretrain",
-    )
-    parser.add_argument(
-        "--pretrain_lr",
-        type=float,
-        default=2e-4,
-        help="learning rate for pretrain",
-    )
-    parser.add_argument(
-        "--pretrain_vf_coef",
-        type=float,
-        default=0,
-        help="value function loss weight (set to 0 to deactivate)",
     )
 
     # =================================================OTHER====================================================================
@@ -782,17 +664,11 @@ def argument_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
-        "--taillard_pbs",
-        help="taillard problem name (e.g ta01), default is empty for benchmarking all problems",
-        default="*",
-    )
-    parser.add_argument(
         "--load_problem",
         type=str,
         default=None,
         help="Load problem in Taillard format (machine numbering starts at 0)",
     )
-    parser.add_argument("--load_sols", type=str, default=None)
     parser.add_argument("--train_dir", type=str, default=None, help="psp train dir")
     parser.add_argument("--test_dir", type=str, default=None, help="psp test dir")
     parser.add_argument(
@@ -802,18 +678,6 @@ def argument_parser() -> argparse.ArgumentParser:
         help="train/test split if no test_dir is provided",
     )
 
-    parser.add_argument(
-        "--first_machine_id_is_one",
-        default=False,
-        action="store_true",
-        help="in taillard format, first machine id is 1",
-    )
-    parser.add_argument(
-        "--load_from_job", type=int, default=0, help="Start load at job n from problem"
-    )
-    parser.add_argument(
-        "--load_max_jobs", type=int, default=-1, help="Load at most n jobs from problem"
-    )
     parser.add_argument(
         "--sample_n_jobs",
         type=int,
@@ -910,36 +774,11 @@ def parse_args(parser: argparse.ArgumentParser) -> Tuple[argparse.Namespace, str
     args = parser.parse_args()
     # path = get_path(args.path, exp_name)
 
-    if args.eval_n_j is None:
-        args.eval_n_j = args.n_j
-
-    if args.eval_n_m is None:
-        args.eval_n_m = args.n_m
-
-    # Max n_jobs must be under n_jobs
-    if args.max_n_j == -1:
-        args.max_n_j = max(args.n_j, args.eval_n_j)
-    elif args.max_n_j < args.n_j:
-        raise Exception(
-            "Max number of jobs should be higher than current number of jobs"
-        )
-
-    # Max n_machines must be under n_machines
-    if args.max_n_m == -1:
-        args.max_n_m = max(args.n_m, args.eval_n_m)
-    elif args.max_n_m < args.n_m:
-        raise Exception(
-            "Max number of machines should be higher than current number of machines"
-        )
-
     # Incompatible options
     if args.fixed_random_validation and not args.fixed_validation:
         raise Exception("--fixed_random_validation requires --fixed_validation")
     if args.sample_n_jobs != -1 and args.chunk_n_jobs != -1:
         raise Exception("--sample_n_jobs and --chunk_n_jobs are incompatible")
-
-    if args.custom_heuristic_names is None:
-        args.custom_heuristic_names = []
 
     if args.ortools_strategy is None:
         args.ortools_strategy = ["averagistic"]
