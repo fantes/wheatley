@@ -57,11 +57,15 @@ You can choose the instance to train on by using `--load-problem` argument.
 
 ## Reproducing JSSP paper results with PSP code:
 
+JSSP problems are solved as PSP problems (see `docs/adr/0001-jssp-subsumed-by-psp.md`).
+The instances of the CPAIOR 2024 paper are in `instances/jssp/{deterministic,stochastic}/<n_j>x<n_m>/`.
+They load directly as PSP problems, with their uncertain durations, through `--load_problem`, `--train_dir` or `--test_dir`
+(`.npz` files, or Taillard text files, are read by `psp/utils/taillard_rcpsp.py`).
+
 ### Deterministic results
 ```
 python3  -m psp.train_psp \
         --batch_size 256 \
-        --conflicts node \
         --device cuda:0 \
         --exp_name_appendix rcpsp_jssppaper_det \
         --fixed_validation \
@@ -79,15 +83,13 @@ python3  -m psp.train_psp \
         --n_m 6 \
         --random_taillard \
         --duration_mode_bounds 1 100 \
-        --residual_gnn \ 
-        --vecenv_type graphgym 
+        --residual_gnn
 ```
 
 ### Stochastic results
 ```
 python3 -m psp.train_psp \
         --batch_size 256 \
-        --conflicts clique \
         --device cuda:0\
         --exp_name_appendix rcpsp_jssppaper_stoch \
         --fixed_validation \
@@ -107,7 +109,6 @@ python3 -m psp.train_psp \
         --residual_gnn \
         --duration_type stochastic \
         --duration_delta 10 200 \
-        --vecenv_type graphgym \
         --n_validation_env 100 \
         --ortools_strategy realistic optimistic pessimistic averagistic
 ```

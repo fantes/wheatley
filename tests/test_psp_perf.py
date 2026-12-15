@@ -27,8 +27,6 @@ from psp.train_psp import main
                 "0.99",
                 "--optimizer",
                 "adamw",
-                "--fe_type",
-                "dgl",
                 "--residual_gnn",
                 "--graph_has_relu",
                 "--graph_pooling",
@@ -100,8 +98,8 @@ def test_performance(args: list, upper_limit_ratios: float):
         sys.argv = ["python3"] + args
 
         parser = argument_parser()
-        args, exp_name, path = parse_args(parser)
-        ppo_ratio = main(args, exp_name, path)
+        args = parse_args(parser)
+        ppo_ratio = main(args)
 
         assert (
             ppo_ratio <= upper_limit_ratios

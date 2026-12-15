@@ -845,20 +845,6 @@ class PPO:
                             self.validator.default_ortools_strategy
                         ][-1],
                     )
-                for custom_agent in self.validator.custom_agents:
-                    name = custom_agent.rule
-                    self.logger.record(
-                        f"validation/{name}",
-                        self.validator.custom_criterions[name][-1],
-                    )
-                    if self.validator.compute_ortools:
-                        self.logger.record(
-                            f"validation/{name}_ratio_to_ortools",
-                            self.validator.custom_criterions[name][-1]
-                            / self.validator.ortools_criterions[
-                                self.validator.default_ortools_strategy
-                            ][-1],
-                        )
 
             self.logger.dump(step=self.global_step)
 

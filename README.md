@@ -4,6 +4,8 @@ A Job-Shop Scheduling problem (JSSP) and Ressource-Constrained Planning Scheduli
 
 This repo contains the official implementation of [Learning to Solve Job Shop Scheduling under Uncertainty](https://arxiv.org/abs/2404.01308), published at [CPAIOR 2024](https://link.springer.com/book/10.1007/978-3-031-60597-0?page=2#toc) ([slides](/docs/cpaior_slides.pdf)). 
 
+JSSP is now handled as a special case of RCPSP: JSSP instances, including the paper's, are solved with the PSP code (see [PSP](/docs/PSP.md#reproducing-jssp-paper-results-with-psp-code) and [ADR 0001](/docs/adr/0001-jssp-subsumed-by-psp.md)).
+
 ## Features
 
 - Trains a scheduler for fixed or problems with uncertainty
@@ -25,7 +27,7 @@ Note: for windows users, we strongly recommend to use [anaconda](https://www.ana
 
 ## How to use
 
-See [JSSP](docs/JSSP.md), [PSP](/docs/PSP.md), [ARGUMENTS](/docs/ARGUMENTS.md) and [ADVICE](/docs/ADVICE.md) for more information.
+See [PSP](/docs/PSP.md), [ARGUMENTS](/docs/ARGUMENTS.md) and [ADVICE](/docs/ADVICE.md) for more information.
 
 ## Contribute
 

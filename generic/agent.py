@@ -338,24 +338,6 @@ class Agent(torch.nn.Module):
                 # action = torch.argmax(distrib.probs)
             return action
 
-    def solve(self, problem_description):
-        # Creating an environment on which we will run the inference
-        env = Env(problem_description, self.env_specification)
-
-        # Running the inference loop
-        observation, info = env.reset()
-        action_masks = info["mask"]
-        done = False
-        while not done:
-            action_masks = get_action_masks(env)
-            action = self.predict(
-                observation, deterministic=True, action_masks=action_masks
-            )
-            observation, reward, done, _, info = env.step(action)
-            mask = info["mask"]
-
-        return env.get_solution()
-
     def forward(self, observation, action=None, action_masks=None, deterministic=False):
         return self.get_action_and_value(
             observation, action, action_masks, deterministic

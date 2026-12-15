@@ -225,7 +225,7 @@ class Agent(Agent):
         self.init_heads()
 
     @classmethod
-    def load(cls, path, max_n_modes=None, pp_agent_types=None, nonchrono=None):
+    def load(cls, path, max_n_modes=None):
         """Loading an agent corresponds to loading his model and a few args to specify how the model is working"""
         save_data = torch.load(path + "agent.pkl", weights_only=False)
         agent_specification = save_data["agent_specification"]
@@ -234,14 +234,7 @@ class Agent(Agent):
             env_specification.max_n_modes = max_n_modes
             env_specification.max_n_nodes = max_n_modes
             env_specification.max_n_jobs = max_n_modes
-        if pp_agent_types is None:
-            pp_agent_types = save_data.get("pp_agent_types")
-        agent = cls(
-            env_specification,
-            agent_specification=agent_specification,
-            pp_agent_types=pp_agent_types,
-            nonchrono=nonchrono,
-        )
+        agent = cls(env_specification, agent_specification=agent_specification)
 
         # constructors init weight!!!
         agent.gnn.load_state_dict(save_data["gnn"])
